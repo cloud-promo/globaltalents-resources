@@ -1,0 +1,82 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Public Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Bricolage Grotesque", "Public Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #17251f;
+  --color-ink-soft: #4b5a53;
+  --color-muted: #6f7d76;
+  --color-forest: #1d5a45;
+  --color-forest-strong: #143f31;
+  --color-forest-soft: #e4efe9;
+  --color-sand: #f7f3ea;
+  --color-paper: #fffdf8;
+  --color-line: #e2dccd;
+  --color-ochre: #c98a1b;
+  --color-ochre-soft: #fbefd6;
+  --color-clay: #b4482f;
+  --color-clay-soft: #f8e3dc;
+  --color-sky: #2f6f9f;
+  --color-sky-soft: #e2eef7;
+  --color-wa: #075e54;
+  --color-wa-bubble: #dcf8c6;
+}
+
+html {
+  color: var(--color-ink);
+  background: var(--color-sand);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+}
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+:focus-visible {
+  outline: 3px solid var(--color-ochre);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Bande de tissage : rappel des pagnes tissés (bandes étroites cousues), en vert, ocre et argile. */
+.weave-strip {
+  height: 8px;
+  background-image: repeating-linear-gradient(90deg, #c98a1b 0 22px, #143f31 22px 26px, #b4482f 26px 38px, #f2d48f 38px 42px, #143f31 42px 48px, #1d5a45 48px 70px, #f2d48f 70px 72px);
+}
+.hero {
+  background-color: var(--color-forest-strong);
+  background-image:
+    radial-gradient(50rem 28rem at 90% -10%, rgba(201, 138, 27, 0.32), transparent 60%),
+    radial-gradient(40rem 26rem at -10% 120%, rgba(180, 72, 47, 0.30), transparent 60%),
+    linear-gradient(160deg, #143f31 0%, #1d5a45 60%, #24694f 100%);
+}
+
+@layer components {
+  .card { @apply rounded-2xl border border-line bg-paper shadow-[0_1px_2px_rgba(23,37,31,0.05)]; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50; }
+  .btn-primary { @apply bg-forest text-white hover:bg-forest-strong; }
+  .btn-accent { @apply bg-ochre text-forest-strong hover:brightness-105; }
+  .btn-ghost { @apply border border-line bg-paper text-ink hover:border-forest hover:text-forest; }
+  .btn-sm { @apply px-3 py-1.5 text-xs; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-0.5 text-xs font-semibold text-ink-soft; }
+  .label { @apply mb-1 block text-sm font-semibold text-ink; }
+  .input { @apply w-full rounded-xl border border-line bg-white px-3 py-2 text-sm outline-none focus:border-forest; }
+  .table-k { @apply w-full text-sm; }
+  .table-k th { @apply border-b border-line px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted; }
+  .table-k td { @apply border-b border-line/70 px-3 py-2 align-middle; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .card { box-shadow: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}

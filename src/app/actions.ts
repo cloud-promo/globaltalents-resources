@@ -1,0 +1,212 @@
+"use server";
+
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { account, classOf, fullName, newId, resetStore, school, store, student, studentsOf, today } from "@/lib/store";
+import { getSession, ROLE_HOME } from "@/lib/session";
+import { fromAI, fromBank, hasBank, tagLabel, type Question } from "@/lib/quiz";
+import type { Message, Role } from "@/lib/types";
+import { fcfa } from "@/lib/format";
+
+async function back(fallback: string) {
+  const ref = (await headers()).get("referer");
+  try {
+    if (ref) return new URL(ref).pathname + new URL(ref).search;
+  } catch {}
+  return fallback;
+}
+
+export async function enterDemo(formData: FormData) {
+  const schoolId = String(formData.get("school"));
+  const role = String(formData.get("role")) as Role;
+  if (!store().schools.some((s) => s.id === schoolId) || !(role in ROLE_HOME)) redirect("/");
+  (await cookies()).set("kalanso", `${schoolId}:${role}`, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 });
+  redirect(ROLE_HOME[role]);
+}
+
+export async function leaveDemo() {
+  (await cookies()).delete("kalanso");
+  redirect("/#demo");
+}
+
+export async function resetDemo() {
+  resetStore();
+  revalidatePath("/", "layout");
+  redirect((await back("/")).split("?")[0] + "?reinitialise=1");
+}
+
+function pushMessage(m: Omit<Message, "id" | "at">) {
+  store().messages.push({ ...m, id: newId("m"), at: new Date().toISOString() });
+}
+
+function nowSlot() {
+  const h = new Date().getUTCHours();
+  return h < 10 ? "08 h - 10 h" : h < 12 ? "10 h - 12 h" : h < 15 ? "15 h - 17 h" : "17 h - 18 h";
+}
+
+export async function saveAppeal(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "enseignant") redirect("/");
+  const classId = String(formData.get("classId"));
+  const c = classOf(classId);
+  const slot = nowSlot();
+  const t = today();
+  const st = store();
+  let alerted = 0;
+  for (const pupil of studentsOf(classId)) {
+    const state = String(formData.get(`s-${pupil.id}`) || "present");
+    if (state === "present") continue;
+    const kind = state === "retard" ? "retard" : "absence";
+    st.absences.push({ id: newId("a"), studentId: pupil.id, date: t, slot, kind, justified: false });
+    const national = pupil.parentLang !== "français";
+    const elle = pupil.sex === "F" ? "elle" : "il";
+    pushMessage({
+      schoolId: c.schoolId,
+      studentId: pupil.id,
+      channel: national ? "Vocal" : "WhatsApp",
+      lang: pupil.parentLang,
+      to: pupil.parentName,
+      text: national
+        ? `Message vocal en ${pupil.parentLang} : « ${pupil.firstName} ${kind === "retard" ? `est arrivé${pupil.sex === "F" ? "e" : ""} en retard` : "est absent" + (pupil.sex === "F" ? "e" : "")} ce matin (${slot}). »`
+        : `${pupil.firstName} ${kind === "retard" ? `est arrivé${pupil.sex === "F" ? "e" : ""} en retard` : `est absent${pupil.sex === "F" ? "e" : ""}`} aujourd'hui (${slot}). Si ${elle} est malade, vous pouvez justifier l'absence dans l'application.`,
+    });
+    alerted++;
+  }
+  st.appeals.push({ classId, date: t, slot });
+  redirect(`/enseignant?appel=${classId}&alertes=${alerted}`);
+}
+
+export async function saveGrades(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "enseignant") redirect("/");
+  const classId = String(formData.get("classId"));
+  const label = String(formData.get("label") || "Devoir").slice(0, 40);
+  const sc = s.school;
+  const period = sc.currentPeriod;
+  let n = 0;
+  for (const pupil of studentsOf(classId)) {
+    const raw = String(formData.get(`n-${pupil.id}`) ?? "").replace(",", ".").trim();
+    if (!raw) continue;
+    const v = Number(raw);
+    if (!Number.isFinite(v) || v < 0 || v > 20) continue;
+    store().grades.push({ studentId: pupil.id, subjectId: sc.teacherSubject, period, kind: "devoir", label, value: Math.round(v * 4) / 4 });
+    n++;
+  }
+  redirect(`/enseignant?notes=${classId}&saisies=${n}`);
+}
+
+export async function addLesson(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "enseignant") redirect("/");
+  const classId = String(formData.get("classId"));
+  const chapter = String(formData.get("chapter") || "").trim().slice(0, 120);
+  const summary = String(formData.get("summary") || "").trim().slice(0, 1200);
+  const homework = String(formData.get("homework") || "").trim().slice(0, 400) || null;
+  const date = String(formData.get("date") || today());
+  if (!chapter || !summary) redirect(`/enseignant/cahier/${classId}?erreur=1`);
+  store().lessons.push({ id: newId("l"), classId, subjectId: s.school.teacherSubject, teacher: s.school.people.enseignant.name, date, chapter, chapterKey: null, summary, homework });
+  redirect(`/enseignant/cahier/${classId}?ajoute=1`);
+}
+
+export async function recordCash(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "comptable") redirect("/");
+  const pupil = student(String(formData.get("studentId")));
+  const amount = Math.round(Number(formData.get("amount")));
+  if (!pupil || pupil.schoolId !== s.schoolId || !(amount > 0)) redirect("/comptabilite?erreur=1");
+  const id = newId("p");
+  store().payments.push({ id, studentId: pupil.id, date: today(), amount, method: "Espèces", reference: `CAI-${id.slice(-6).toUpperCase()}`, label: "Versement en caisse" });
+  pushMessage({ schoolId: s.schoolId, studentId: pupil.id, channel: "WhatsApp", lang: "français", to: pupil.parentName, text: `Paiement reçu : ${fcfa(amount)} pour ${pupil.firstName}. Votre reçu est disponible dans l'application.` });
+  redirect(`/recu/${id}`);
+}
+
+export async function sendReminders(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "comptable") redirect("/");
+  const only = String(formData.get("studentId") || "");
+  let n = 0;
+  for (const pupil of store().students.filter((x) => x.schoolId === s.schoolId && (!only || x.id === only))) {
+    const acc = account(pupil);
+    if (acc.balance <= 0) continue;
+    const national = pupil.parentLang !== "français";
+    pushMessage({
+      schoolId: s.schoolId,
+      studentId: pupil.id,
+      channel: national ? "Vocal" : "WhatsApp",
+      lang: pupil.parentLang,
+      to: pupil.parentName,
+      text: `${national ? `Message vocal en ${pupil.parentLang} : « ` : ""}Bonjour, il reste ${fcfa(acc.balance)} à régler pour la scolarité de ${pupil.firstName}. Vous pouvez payer avec ${s.school.operators.slice(0, 2).join(" ou ")} en touchant le lien reçu.${national ? " »" : ""}`,
+    });
+    n++;
+  }
+  redirect(`/comptabilite?relances=${n}`);
+}
+
+export async function payOnline(formData: FormData) {
+  const s = await getSession();
+  if (!s || (s.role !== "parent" && s.role !== "eleve")) redirect("/");
+  const pupil = student(String(formData.get("studentId")));
+  const method = String(formData.get("method"));
+  if (!pupil || pupil.id !== s.school.people.parent.studentId || !s.school.operators.includes(method)) redirect("/parent");
+  const acc = account(pupil);
+  const amount = acc.balance > 0 ? acc.balance : classOf(pupil.classId).monthlyFee;
+  const id = newId("p");
+  store().payments.push({ id, studentId: pupil.id, date: today(), amount, method, reference: `${method.slice(0, 2).toUpperCase()}-${Date.now().toString().slice(-8)}`, label: acc.balance > 0 ? "Règlement du solde" : `Mensualité ${acc.nextLabel?.toLowerCase() ?? ""}`.trim() });
+  pushMessage({ schoolId: s.schoolId, studentId: pupil.id, channel: "WhatsApp", lang: "français", to: pupil.parentName, text: `Merci ! Paiement de ${fcfa(amount)} reçu par ${method} pour ${pupil.firstName}. Reçu n° ${id.slice(-6).toUpperCase()}.` });
+  redirect(`/recu/${id}?nouveau=1`);
+}
+
+export type QuizPayload = { questions: Question[]; source: "ia" | "banque"; recycled: boolean; chapter: string; focusLabels: string[] };
+
+export async function generateQuiz(lessonId: string, n: number, seen: string[], focus: string[]): Promise<QuizPayload | { error: string }> {
+  const s = await getSession();
+  if (!s || s.role !== "eleve") return { error: "Session expirée : revenez à l'accueil de la démo." };
+  const lesson = store().lessons.find((l) => l.id === lessonId);
+  if (!lesson) return { error: "Leçon introuvable." };
+  const count = Math.max(5, Math.min(10, Math.round(n)));
+  const level = classOf(lesson.classId).level;
+  const ai = await fromAI(lesson.chapter, lesson.summary, level, count, focus.map(tagLabel), []);
+  if (ai) return { questions: ai, source: "ia", recycled: false, chapter: lesson.chapter, focusLabels: focus.map(tagLabel) };
+  if (!hasBank(lesson.chapterKey)) return { error: "Pour cette leçon, les questions sont créées par l'IA : elle sera active dès que la clé d'API sera ajoutée." };
+  const b = fromBank(lesson.chapterKey!, count, seen, focus);
+  return { ...b, source: "banque", chapter: lesson.chapter, focusLabels: focus.map(tagLabel) };
+}
+
+export async function saveQuizResult(lessonId: string, score: number, total: number, missedTags: string[]) {
+  const s = await getSession();
+  if (!s || s.role !== "eleve") return;
+  const lesson = store().lessons.find((l) => l.id === lessonId);
+  const sid = s.school.people.eleve.studentId!;
+  store().quizResults.push({ id: newId("q"), studentId: sid, chapterKey: lesson?.chapterKey ?? lesson?.chapter ?? "", at: new Date().toISOString(), score, total, missedTags });
+  // Le parent est prévenu sur WhatsApp quand la leçon est comprise
+  if (lesson && total > 0 && score / total >= 0.8) {
+    const pupil = student(sid)!;
+    pushMessage({ schoolId: s.schoolId, studentId: sid, channel: "WhatsApp", lang: "français", to: pupil.parentName, text: `${pupil.firstName} a révisé « ${lesson.chapter} » : ${score}/${total}, leçon comprise. Bravo !` });
+  }
+}
+
+export async function justifyAbsence(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "parent") redirect("/");
+  const a = store().absences.find((x) => x.id === String(formData.get("absenceId")));
+  if (a && a.studentId === s.school.people.parent.studentId) a.justified = true;
+  redirect("/parent?justifie=1");
+}
+
+export async function sendAnnouncement(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "direction") redirect("/");
+  const text = String(formData.get("text") || "").trim().slice(0, 500);
+  if (text) pushMessage({ schoolId: s.schoolId, studentId: null, channel: "WhatsApp", lang: "français", to: "Tous les parents", text });
+  redirect("/direction/messages?envoye=1");
+}
+
+export async function studentName(id: string) {
+  const p = student(id);
+  return p ? fullName(p) : "";
+}
+
+export async function schoolName(id: string) {
+  return school(id).name;
+}
