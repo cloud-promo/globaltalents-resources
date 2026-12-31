@@ -292,3 +292,73 @@ export async function createNotice(formData: FormData) {
   pushMessage({ schoolId: s.schoolId, studentId: null, channel: "WhatsApp", lang: "français", to: "Tous les parents", text: `Nouvelle information de l'école : « ${title} ». Ouvrez l'application pour la lire${question ? " et répondre au sondage" : ""}.` });
   redirect("/informations?publie=1");
 }
+
+// ---------- Plusieurs enfants, rendez-vous, orientation, travail fait ----------
+
+export async function setChild(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "parent") redirect("/");
+  const id = String(formData.get("child"));
+  const base = school(s.schoolId);
+  if (base.people.parent.children?.includes(id)) (await cookies()).set("kalanso_enfant", id, { httpOnly: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 7 });
+  redirect((await back("/parent")).split("?")[0]);
+}
+
+export async function saveMeetingWishes(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "parent") redirect("/");
+  const sid = s.school.people.parent.studentId!;
+  const pupil = student(sid)!;
+  const allowed = new Set(store().teachers.filter((t) => t.classes.includes(pupil.classId)).map((t) => t.id));
+  store().meetingWishes[sid] = formData.getAll("teacher").map(String).filter((t) => allowed.has(t)).slice(0, 6);
+  redirect("/rendez-vous?planning=1");
+}
+
+export async function requestAppointment(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "parent") redirect("/");
+  const sid = s.school.people.parent.studentId!;
+  const withKey = String(formData.get("with"));
+  const slot = String(formData.get("slot") || "").slice(0, 80);
+  const reason = String(formData.get("reason") || "").trim().slice(0, 500);
+  const { recipients } = await import("@/lib/people");
+  const ok = recipients(s.school, "parent").some((g) => g.people.some((p) => p.key === withKey));
+  if (!ok || !slot || !reason) redirect("/rendez-vous?erreur=1");
+  store().appointments.push({ id: newId("rdv"), schoolId: s.schoolId, studentId: sid, withKey, slot, reason, status: "en_attente", createdAt: new Date().toISOString() });
+  redirect("/rendez-vous?demande=1");
+}
+
+export async function answerAppointment(formData: FormData) {
+  const s = await getSession();
+  if (!s) redirect("/");
+  const { meKey } = await import("@/lib/people");
+  const me = meKey(s.school, s.role);
+  const a = store().appointments.find((x) => x.id === String(formData.get("id")) && x.withKey === me);
+  const answer = String(formData.get("answer"));
+  if (a && (answer === "accepte" || answer === "refuse")) {
+    a.status = answer;
+    const pupil = student(a.studentId)!;
+    pushMessage({ schoolId: s.schoolId, studentId: pupil.id, channel: "WhatsApp", lang: "français", to: pupil.parentName, text: answer === "accepte" ? `Rendez-vous confirmé : ${a.slot}, avec ${s.school.people[s.role].name}.` : `${s.school.people[s.role].name} ne peut pas vous recevoir ${a.slot}. Proposez un autre créneau dans l'application.` });
+  }
+  redirect("/rendez-vous");
+}
+
+export async function saveOrientation(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "parent") redirect("/");
+  const sid = s.school.people.parent.studentId!;
+  const wishes = [1, 2, 3].map((i) => String(formData.get(`v${i}`) || "")).filter(Boolean);
+  store().orientation[sid] = { wishes: [...new Set(wishes)], savedAt: new Date().toISOString() };
+  redirect("/orientation?enregistre=1");
+}
+
+export async function toggleHomework(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "eleve") redirect("/");
+  const key = `${s.school.people.eleve.studentId}|${String(formData.get("lessonId"))}`;
+  const list = store().homeworkDone;
+  const i = list.indexOf(key);
+  if (i >= 0) list.splice(i, 1);
+  else list.push(key);
+  redirect((await back("/eleve")).split("?")[0]);
+}

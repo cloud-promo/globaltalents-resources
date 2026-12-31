@@ -57,10 +57,15 @@ export default async function Infos({ searchParams }: { searchParams: Promise<{ 
                         ))}
                       </ul>
                     ) : (
-                      <form action={votePoll} className="mt-2 flex flex-wrap gap-2">
-                        <input type="hidden" name="noticeId" value={n.id} />
-                        {n.poll.options.map((o) => <button key={o} name="choice" value={o} className="btn btn-ghost btn-sm">{o}</button>)}
-                      </form>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {n.poll.options.map((o) => (
+                          <form key={o} action={votePoll}>
+                            <input type="hidden" name="noticeId" value={n.id} />
+                            <input type="hidden" name="choice" value={o} />
+                            <button className="btn btn-ghost btn-sm">{o}</button>
+                          </form>
+                        ))}
+                      </div>
                     )}
                   </div>
                 )}

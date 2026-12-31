@@ -101,7 +101,7 @@ export type School = {
   nationalLang: string;
   registrationFee: number;
   months: string[]; // mois facturés, dans l'ordre
-  people: Record<Role, { name: string; title: string; studentId?: string }>;
+  people: Record<Role, { name: string; title: string; studentId?: string; children?: string[] }>;
   teacherSubject: string;
   teacherClasses: string[];
 };
@@ -125,7 +125,13 @@ export type Store = {
   notices: Notice[];
   threads: Thread[];
   carnet: CarnetEntry[];
+  appointments: Appointment[];
+  meetingWishes: Record<string, string[]>; // élève -> professeurs que le parent souhaite rencontrer
+  orientation: Record<string, { wishes: string[]; savedAt: string | null }>;
+  homeworkDone: string[]; // "élève|séance"
 };
+
+export type Appointment = { id: string; schoolId: string; studentId: string; withKey: string; slot: string; reason: string; status: "en_attente" | "accepte" | "refuse"; createdAt: string };
 
 // Personnes joignables par la messagerie. Clé : "t:<id>" pour un professeur, "s:<id>" pour un personnel,
 // "p:<studentId>" pour le parent d'un élève, "e:<studentId>" pour l'élève.

@@ -73,7 +73,7 @@ function schools(): School[] {
         direction: { name: "Mme Aïssatou Ba", title: "Directrice des études" },
         comptable: { name: "M. Pape Ndiaye", title: "Comptable" },
         enseignant: { name: "M. Ibrahima Sarr", title: "Professeur de mathématiques" },
-        parent: { name: "Mme Ndeye Diop", title: "Parent d'élève", studentId: "sn-3e-0" },
+        parent: { name: "Mme Ndeye Diop", title: "Parent d'élève", studentId: "sn-3e-0", children: ["sn-3e-0", "sn-6e-0"] },
         eleve: { name: "Awa Diop", title: "Élève de 3e B", studentId: "sn-3e-0" },
       },
       teacherSubject: "maths",
@@ -97,7 +97,7 @@ function schools(): School[] {
         direction: { name: "M. Modibo Keïta", title: "Promoteur et directeur" },
         comptable: { name: "Mme Hawa Traoré", title: "Comptable" },
         enseignant: { name: "M. Seydou Diarra", title: "Professeur de mathématiques" },
-        parent: { name: "M. Bakary Coulibaly", title: "Parent d'élève", studentId: "ml-9e-0" },
+        parent: { name: "M. Bakary Coulibaly", title: "Parent d'élève", studentId: "ml-9e-0", children: ["ml-9e-0", "ml-7e-0"] },
         eleve: { name: "Fatoumata Coulibaly", title: "Élève de 9e A", studentId: "ml-9e-0" },
       },
       teacherSubject: "maths",
@@ -156,6 +156,10 @@ export function buildStore(): Store {
         sex = "F";
         first = c.id === "sn-3e" ? "Awa" : "Fatoumata";
         last = c.id === "sn-3e" ? "Diop" : "Coulibaly";
+      } else if (i === 0 && (c.id === "sn-6e" || c.id === "ml-7e")) {
+        sex = "M";
+        first = c.id === "sn-6e" ? "Moussa" : "Oumar";
+        last = c.id === "sn-6e" ? "Diop" : "Coulibaly";
       } else {
         do {
           sex = r() < 0.5 ? "F" : "M";
@@ -166,7 +170,8 @@ export function buildStore(): Store {
       used.add(first + last);
       const parentFirst = school.country === "SN" ? ["Ndeye", "Moussa", "Fatou", "Mamadou", "Khady", "Ousmane"][Math.floor(r() * 6)] : ["Bakary", "Mariam", "Oumar", "Hawa", "Seydou", "Aminata"][Math.floor(r() * 6)];
       const isDemo = i === 0 && (c.id === "sn-3e" || c.id === "ml-9e");
-      const parentName = isDemo ? (c.id === "sn-3e" ? "Ndeye Diop" : "Bakary Coulibaly") : `${parentFirst} ${last}`;
+      const isSibling = i === 0 && (c.id === "sn-6e" || c.id === "ml-7e");
+      const parentName = isDemo || isSibling ? (school.country === "SN" ? "Ndeye Diop" : "Bakary Coulibaly") : `${parentFirst} ${last}`;
       students.push({
         id,
         schoolId: c.schoolId,
@@ -176,8 +181,8 @@ export function buildStore(): Store {
         sex,
         parentName,
         parentPhone: `${N.phone} ${String(100 + Math.floor(r() * 899))} ${String(10 + Math.floor(r() * 89))} ${String(10 + Math.floor(r() * 89))}`,
-        parentLang: isDemo ? school.nationalLang : N.langs[Math.floor(r() * N.langs.length)],
-        ability: isDemo ? 12.6 : Math.max(5, Math.min(17.5, 11 + gauss() * 2.8)),
+        parentLang: isDemo || isSibling ? school.nationalLang : N.langs[Math.floor(r() * N.langs.length)],
+        ability: isDemo ? 12.6 : isSibling ? 14.2 : Math.max(5, Math.min(17.5, 11 + gauss() * 2.8)),
       });
     }
   }
@@ -284,6 +289,10 @@ export function buildStore(): Store {
     lessons,
     messages,
     quizResults: [],
+    appointments: [],
+    meetingWishes: {},
+    orientation: {},
+    homeworkDone: [],
     appeals: [],
   };
 }

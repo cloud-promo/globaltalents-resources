@@ -53,14 +53,17 @@ export default async function Parent({ searchParams }: { searchParams: Promise<{
               <p className={`mt-1 font-display text-2xl font-bold ${acc.balance > 0 ? "text-clay" : "text-forest"}`}>{acc.balance > 0 ? `${fcfa(acc.balance)} à régler` : "À jour"}</p>
               <p className="text-sm text-ink-soft">Mensualité {fcfa(c.monthlyFee)}, due le 5 du mois</p>
             </div>
-            <form action={payOnline} className="flex flex-wrap gap-2">
-              <input type="hidden" name="studentId" value={pupil.id} />
+            <div className="flex flex-wrap gap-2">
               {sc.operators.map((op) => (
-                <button key={op} name="method" value={op} className={`btn ${op === "Wave" ? "bg-[#1dc8ff] text-[#0b2b4a]" : op === "Orange Money" ? "bg-[#ff7900] text-white" : op === "Moov Money" ? "bg-[#0059a9] text-white" : "btn-primary"}`}>
-                  Payer {acc.balance > 0 ? fcfa(acc.balance) : fcfa(c.monthlyFee)} avec {op}
-                </button>
+                <form key={op} action={payOnline}>
+                  <input type="hidden" name="studentId" value={pupil.id} />
+                  <input type="hidden" name="method" value={op} />
+                  <button className={`btn ${op === "Wave" ? "bg-[#1dc8ff] text-[#0b2b4a]" : op === "Orange Money" ? "bg-[#ff7900] text-white" : op === "Moov Money" ? "bg-[#0059a9] text-white" : "btn-primary"}`}>
+                    Payer {acc.balance > 0 ? fcfa(acc.balance) : fcfa(c.monthlyFee)} avec {op}
+                  </button>
+                </form>
               ))}
-            </form>
+            </div>
           </div>
           <ol className="mt-4 grid grid-cols-3 gap-1.5 sm:grid-cols-9">
             {sc.months.map((m, i) => {

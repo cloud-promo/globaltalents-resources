@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { QuickStrip } from "@/components/QuickStrip";
+import { Memo } from "@/components/Memo";
+import { toggleHomework } from "@/app/actions";
 import { AppShell } from "@/components/AppShell";
 import { requireRole } from "@/lib/session";
 import { bulletinPeriod, classOf, classResults, store, student, today } from "@/lib/store";
@@ -34,7 +36,16 @@ export default async function Pupil() {
         <div className="card p-5">
           <h2 className="font-semibold">Devoirs à faire</h2>
           <ul className="mt-2 space-y-2 text-sm">
-            {homework.map((l) => <li key={l.id}><strong>{c.subjects.find((s) => s.id === l.subjectId)?.name}</strong> · donné le {day(l.date)}<br /><span className="text-ink-soft">{l.homework}</span></li>)}
+            {homework.map((l) => {
+              const done = st.homeworkDone.includes(`${pupil.id}|${l.id}`);
+              return (
+                <li key={l.id} className={done ? "opacity-60" : ""}>
+                  <strong>{c.subjects.find((s) => s.id === l.subjectId)?.name}</strong> · donné le {day(l.date)}<br />
+                  <span className={`text-ink-soft ${done ? "line-through" : ""}`}>{l.homework}</span>
+                  <form action={toggleHomework}><input type="hidden" name="lessonId" value={l.id} /><button className={`mt-1 chip ${done ? "bg-forest-soft text-forest" : "border border-line bg-paper"}`}>{done ? "Terminé ✓" : "J'ai terminé"}</button></form>
+                </li>
+              );
+            })}
             {!homework.length && <li className="text-ink-soft">Rien à rendre ces prochains jours.</li>}
           </ul>
         </div>
@@ -56,6 +67,7 @@ export default async function Pupil() {
           </ul>
         </div>
       </div>
+      <div className="mt-5"><Memo /></div>
       <div className="card mt-5 p-5">
         <h2 className="font-semibold">Cahier de textes</h2>
         <ul className="mt-2 divide-y divide-line">

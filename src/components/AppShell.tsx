@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
-import { leaveDemo, resetDemo } from "@/app/actions";
 import type { Role, School } from "@/lib/types";
 import { meKey, noticesFor, unreadCount } from "@/lib/people";
+import { store, student } from "@/lib/store";
+import { leaveDemo, resetDemo, setChild } from "@/app/actions";
 
 const COMMON = [
   { href: "/messagerie", label: "Messagerie", badge: "msg" },
@@ -16,7 +17,9 @@ const NAV: Record<Role, { href: string; label: string; badge?: string }[]> = {
     { href: "/direction/classes", label: "Classes et bulletins" },
     { href: "/comptabilite", label: "Scolarité" },
     { href: "/direction/messages", label: "WhatsApp" },
-    ...COMMON,
+    ...COMMON.slice(0, 2),
+    { href: "/rendez-vous", label: "Rendez-vous", badge: "rdv" },
+    ...COMMON.slice(2),
   ],
   comptable: [
     { href: "/comptabilite", label: "Scolarité et impayés" },
@@ -24,12 +27,17 @@ const NAV: Record<Role, { href: string; label: string; badge?: string }[]> = {
     ...COMMON.slice(0, 2),
     COMMON[3],
   ],
-  enseignant: [{ href: "/enseignant", label: "Mes classes" }, ...COMMON],
+  enseignant: [{ href: "/enseignant", label: "Mes classes" }, ...COMMON.slice(0, 2), { href: "/rendez-vous", label: "Rendez-vous", badge: "rdv" }, ...COMMON.slice(2)],
   parent: [
     { href: "/parent", label: "Accueil" },
     { href: "/ressources", label: "Cahier de textes" },
     { href: "/vie-scolaire", label: "Vie scolaire" },
-    ...COMMON,
+    ...COMMON.slice(0, 2),
+    { href: "/rendez-vous", label: "Rendez-vous" },
+    ...COMMON.slice(2),
+    { href: "/orientation", label: "Orientation" },
+    { href: "/cantine", label: "Cantine" },
+    { href: "/documents", label: "Documents" },
   ],
   eleve: [
     { href: "/eleve", label: "Mon espace" },
@@ -37,6 +45,8 @@ const NAV: Record<Role, { href: string; label: string; badge?: string }[]> = {
     { href: "/ressources", label: "Cahier de textes" },
     { href: "/vie-scolaire", label: "Vie scolaire" },
     ...COMMON,
+    { href: "/cantine", label: "Cantine" },
+    { href: "/documents", label: "Documents" },
   ],
 };
 
@@ -46,6 +56,7 @@ export function AppShell({ school, role, children, wide = false }: { school: Sch
   const badges: Record<string, number> = {
     msg: unreadCount(school.id, me),
     info: role === "direction" ? 0 : noticesFor(school, role).filter((n) => !n.readBy.includes(me)).length,
+    rdv: store().appointments.filter((a) => a.withKey === me && a.status === "en_attente").length,
   };
   return (
     <div className="min-h-screen">
@@ -72,7 +83,24 @@ export function AppShell({ school, role, children, wide = false }: { school: Sch
             </form>
           </div>
         </div>
-        <nav className={`mx-auto flex gap-1 overflow-x-auto px-4 pb-2 ${wide ? "max-w-7xl" : "max-w-6xl"}`} aria-label="Navigation">
+        {role === "parent" && (school.people.parent.children?.length ?? 0) > 1 && (
+          <div className={`mx-auto flex flex-wrap items-center gap-1.5 px-4 pb-2 ${wide ? "max-w-7xl" : "max-w-6xl"}`}>
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">Enfant :</span>
+            {school.people.parent.children!.map((id) => {
+              const c = student(id)!;
+              const on = id === school.people.parent.studentId;
+              return (
+                <form key={id} action={setChild}>
+                  <input type="hidden" name="child" value={id} />
+                  <button aria-pressed={on} className={`rounded-full px-3 py-1 text-sm ${on ? "bg-forest font-semibold text-white" : "border border-line bg-paper hover:border-forest"}`}>
+                    {c.firstName} · {store().classes.find((x) => x.id === c.classId)?.name}
+                  </button>
+                </form>
+              );
+            })}
+          </div>
+        )}
+        <nav className={`mx-auto flex gap-1 overflow-x-auto px-4 pb-2 md:flex-wrap ${wide ? "max-w-7xl" : "max-w-6xl"}`} aria-label="Navigation">
           {NAV[role].map((n) => (
             <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-forest-soft hover:text-forest">
               {n.label}
