@@ -191,7 +191,7 @@ export async function justifyAbsence(formData: FormData) {
   if (!s || s.role !== "parent") redirect("/");
   const a = store().absences.find((x) => x.id === String(formData.get("absenceId")));
   if (a && a.studentId === s.school.people.parent.studentId) a.justified = true;
-  redirect("/parent?justifie=1");
+  redirect(String(formData.get("back")) === "/vie-scolaire" ? "/vie-scolaire?justifie=1" : "/parent?justifie=1");
 }
 
 export async function sendAnnouncement(formData: FormData) {
@@ -209,4 +209,86 @@ export async function studentName(id: string) {
 
 export async function schoolName(id: string) {
   return school(id).name;
+}
+
+// ---------- Messagerie, informations et sondages ----------
+
+export async function createThread(formData: FormData) {
+  const s = await getSession();
+  if (!s) redirect("/");
+  const { meKey, recipients } = await import("@/lib/people");
+  const me = meKey(s.school, s.role);
+  const allowed = new Set(recipients(s.school, s.role).flatMap((g) => g.people.map((p) => p.key)));
+  const to = formData.getAll("to").map(String).filter((k) => allowed.has(k));
+  const subject = String(formData.get("subject") || "").trim().slice(0, 120);
+  const text = String(formData.get("text") || "").trim().slice(0, 3000);
+  if (!to.length || !subject || !text) redirect("/messagerie/nouvelle?erreur=1");
+  const id = newId("th");
+  store().threads.push({ id, schoolId: s.schoolId, subject, participants: [me, ...to], messages: [{ from: me, at: new Date().toISOString(), text }], readBy: [me] });
+  notifyParents(s.schoolId, to, subject);
+  redirect(`/messagerie?t=${id}&envoye=1`);
+}
+
+export async function replyThread(formData: FormData) {
+  const s = await getSession();
+  if (!s) redirect("/");
+  const { meKey } = await import("@/lib/people");
+  const me = meKey(s.school, s.role);
+  const t = store().threads.find((x) => x.id === String(formData.get("threadId")));
+  const text = String(formData.get("text") || "").trim().slice(0, 3000);
+  if (!t || !t.participants.includes(me) || !text) redirect("/messagerie");
+  t.messages.push({ from: me, at: new Date().toISOString(), text });
+  t.readBy = [me];
+  notifyParents(s.schoolId, t.participants.filter((p) => p !== me), t.subject);
+  redirect(`/messagerie?t=${t.id}`);
+}
+
+function notifyParents(schoolId: string, keys: string[], subject: string) {
+  for (const k of keys) {
+    if (!k.startsWith("p:")) continue;
+    const pupil = student(k.slice(2));
+    if (pupil) pushMessage({ schoolId, studentId: pupil.id, channel: "WhatsApp", lang: "français", to: pupil.parentName, text: `Nouveau message de l'école : « ${subject} ». Ouvrez l'application pour le lire et répondre.` });
+  }
+}
+
+export async function ackNotice(formData: FormData) {
+  const s = await getSession();
+  if (!s) redirect("/");
+  const { meKey } = await import("@/lib/people");
+  const n = store().notices.find((x) => x.id === String(formData.get("noticeId")) && x.schoolId === s.schoolId);
+  const me = meKey(s.school, s.role);
+  if (n && !n.readBy.includes(me)) n.readBy.push(me);
+  redirect("/informations");
+}
+
+export async function votePoll(formData: FormData) {
+  const s = await getSession();
+  if (!s) redirect("/");
+  const { meKey } = await import("@/lib/people");
+  const n = store().notices.find((x) => x.id === String(formData.get("noticeId")) && x.schoolId === s.schoolId);
+  const choice = String(formData.get("choice"));
+  const me = meKey(s.school, s.role);
+  const voted = store().notices.some((x) => x.id === n?.id && x.readBy.includes(`vote:${me}`));
+  if (n?.poll && n.poll.options.includes(choice) && !voted) {
+    n.poll.votes[choice] = (n.poll.votes[choice] ?? 0) + 1;
+    n.readBy.push(`vote:${me}`, me);
+  }
+  redirect("/informations?vote=1");
+}
+
+export async function createNotice(formData: FormData) {
+  const s = await getSession();
+  if (!s || s.role !== "direction") redirect("/");
+  const title = String(formData.get("title") || "").trim().slice(0, 120);
+  const body = String(formData.get("body") || "").trim().slice(0, 2000);
+  const audience = String(formData.get("audience") || "tous");
+  const question = String(formData.get("question") || "").trim().slice(0, 200);
+  const options = String(formData.get("options") || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 6);
+  if (!title || !body) redirect("/informations?erreur=1");
+  store().notices.push({
+    id: newId("n"), schoolId: s.schoolId, at: new Date().toISOString(), author: s.school.people.direction.name, title, body, audience,
+    poll: question && options.length >= 2 ? { question, options, votes: Object.fromEntries(options.map((o) => [o, 0])) } : null, readBy: [],
+  });
+  pushMessage({ schoolId: s.schoolId, studentId: null, channel: "WhatsApp", lang: "français", to: "Tous les parents", text: `Nouvelle information de l'école : « ${title} ». Ouvrez l'application pour la lire${question ? " et répondre au sondage" : ""}.` });
+  redirect("/informations?publie=1");
 }

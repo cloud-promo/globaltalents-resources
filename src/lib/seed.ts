@@ -1,3 +1,4 @@
+import { addSchoolLife } from "./seed-life";
 import type { ClassRoom, Grade, Lesson, Message, Payment, School, Store, Student, Absence } from "./types";
 
 // Générateur pseudo-aléatoire déterministe : la démo est la même à chaque réinitialisation.
@@ -270,7 +271,9 @@ export function buildStore(): Store {
     );
   }
 
+  const life = addSchoolLife(sch, cls, students, today, addDays);
   return {
+    ...life,
     seededAt: new Date().toISOString(),
     schools: sch,
     classes: cls,

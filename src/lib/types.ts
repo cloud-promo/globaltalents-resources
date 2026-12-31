@@ -118,4 +118,37 @@ export type Store = {
   messages: Message[];
   quizResults: QuizResult[];
   appeals: { classId: string; date: string; slot: string }[];
+  teachers: Teacher[];
+  staff: Staff[];
+  timetable: Slot[];
+  events: SchoolEvent[];
+  notices: Notice[];
+  threads: Thread[];
+  carnet: CarnetEntry[];
 };
+
+// Personnes joignables par la messagerie. Clé : "t:<id>" pour un professeur, "s:<id>" pour un personnel,
+// "p:<studentId>" pour le parent d'un élève, "e:<studentId>" pour l'élève.
+export type Teacher = { id: string; schoolId: string; name: string; subjects: string[]; classes: string[] };
+export type Staff = { id: string; schoolId: string; name: string; role: string };
+
+export type Slot = { classId: string; day: number; start: string; end: string; subjectId: string; teacherId: string; room: string };
+
+export type SchoolEvent = { id: string; schoolId: string; start: string; end: string; title: string; kind: "vacances" | "fete" | "examen" | "ecole" };
+
+export type Notice = {
+  id: string;
+  schoolId: string;
+  at: string;
+  author: string;
+  title: string;
+  body: string;
+  audience: "tous" | string; // "tous" ou un id de classe
+  poll: { question: string; options: string[]; votes: Record<string, number> } | null;
+  readBy: string[];
+};
+
+export type ThreadMessage = { from: string; at: string; text: string };
+export type Thread = { id: string; schoolId: string; subject: string; participants: string[]; messages: ThreadMessage[]; readBy: string[] };
+
+export type CarnetEntry = { id: string; studentId: string; date: string; author: string; kind: "encouragement" | "observation" | "oubli" | "punition"; text: string };

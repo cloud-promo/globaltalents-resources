@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { QuickStrip } from "@/components/QuickStrip";
 import { AppShell, Notice } from "@/components/AppShell";
 import { WhatsAppFeed } from "@/components/Messages";
 import { requireRole } from "@/lib/session";
@@ -37,6 +38,7 @@ export default async function Parent({ searchParams }: { searchParams: Promise<{
         </div>
       </div>
       {sp.justifie && <div className="mt-4"><Notice>Absence justifiée. L'école en est informée.</Notice></div>}
+      <QuickStrip school={sc} role={role} classId={c.id} />
       <div className="mt-5 grid gap-5 lg:grid-cols-3">
         <div className="card p-5">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">{sc.periods[period]}</p>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { QuickStrip } from "@/components/QuickStrip";
 import { AppShell } from "@/components/AppShell";
 import { requireRole } from "@/lib/session";
 import { bulletinPeriod, classOf, classResults, store, student, today } from "@/lib/store";
@@ -22,6 +23,7 @@ export default async function Pupil() {
     <AppShell school={sc} role={role}>
       <h1 className="text-3xl font-bold">Salut {pupil.firstName} !</h1>
       <p className="text-ink-soft">{c.name} · {sc.periods[sc.currentPeriod]}</p>
+      <QuickStrip school={sc} role={role} classId={c.id} />
       <Link href="/eleve/revision" className="mt-5 block overflow-hidden rounded-2xl bg-forest-strong p-6 text-white transition hover:bg-forest">
         <p className="text-sm font-semibold uppercase tracking-wide text-ochre">Révision du jour</p>
         <p className="mt-1 font-display text-2xl font-bold">Tu as fini tes devoirs ? Vérifie que tu as compris ta leçon.</p>

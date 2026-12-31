@@ -2,28 +2,51 @@ import Link from "next/link";
 import { Logo } from "./Logo";
 import { leaveDemo, resetDemo } from "@/app/actions";
 import type { Role, School } from "@/lib/types";
+import { meKey, noticesFor, unreadCount } from "@/lib/people";
 
-const NAV: Record<Role, { href: string; label: string }[]> = {
+const COMMON = [
+  { href: "/messagerie", label: "Messagerie", badge: "msg" },
+  { href: "/informations", label: "Informations", badge: "info" },
+  { href: "/emploi-du-temps", label: "Emploi du temps" },
+  { href: "/agenda", label: "Calendrier" },
+];
+const NAV: Record<Role, { href: string; label: string; badge?: string }[]> = {
   direction: [
     { href: "/direction", label: "Tableau de bord" },
     { href: "/direction/classes", label: "Classes et bulletins" },
-    { href: "/direction/messages", label: "Messages aux parents" },
     { href: "/comptabilite", label: "Scolarité" },
+    { href: "/direction/messages", label: "WhatsApp" },
+    ...COMMON,
   ],
   comptable: [
     { href: "/comptabilite", label: "Scolarité et impayés" },
     { href: "/comptabilite/journal", label: "Journal des paiements" },
+    ...COMMON.slice(0, 2),
+    COMMON[3],
   ],
-  enseignant: [{ href: "/enseignant", label: "Mes classes" }],
-  parent: [{ href: "/parent", label: "Mon enfant" }],
+  enseignant: [{ href: "/enseignant", label: "Mes classes" }, ...COMMON],
+  parent: [
+    { href: "/parent", label: "Accueil" },
+    { href: "/ressources", label: "Cahier de textes" },
+    { href: "/vie-scolaire", label: "Vie scolaire" },
+    ...COMMON,
+  ],
   eleve: [
     { href: "/eleve", label: "Mon espace" },
     { href: "/eleve/revision", label: "Révision du jour" },
+    { href: "/ressources", label: "Cahier de textes" },
+    { href: "/vie-scolaire", label: "Vie scolaire" },
+    ...COMMON,
   ],
 };
 
 export function AppShell({ school, role, children, wide = false }: { school: School; role: Role; children: React.ReactNode; wide?: boolean }) {
   const person = school.people[role];
+  const me = meKey(school, role);
+  const badges: Record<string, number> = {
+    msg: unreadCount(school.id, me),
+    info: role === "direction" ? 0 : noticesFor(school, role).filter((n) => !n.readBy.includes(me)).length,
+  };
   return (
     <div className="min-h-screen">
       <div className="no-print border-b border-ochre/30 bg-ochre-soft px-4 py-1.5 text-center text-xs text-ink-soft">
@@ -53,6 +76,7 @@ export function AppShell({ school, role, children, wide = false }: { school: Sch
           {NAV[role].map((n) => (
             <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium text-ink-soft hover:bg-forest-soft hover:text-forest">
               {n.label}
+              {n.badge && badges[n.badge] > 0 && <span className="ml-1.5 rounded-full bg-clay px-1.5 py-0.5 text-[11px] font-bold text-white">{badges[n.badge]}</span>}
             </Link>
           ))}
         </nav>
